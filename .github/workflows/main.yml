@@ -1,0 +1,29 @@
+name: Localtonet
+
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+    - name: Download Localtonet
+      run: Invoke-WebRequest https://localtonet.com/downloads/localtonet_windows_amd64.zip -OutFile localtonet.zip
+
+    - name: Extract Localtonet
+      run: Expand-Archive localtonet.zip
+
+    - name: Setup RDP
+      run: |
+        Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -name "fDenyTSConnections" -Value 0
+        Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+        Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' -name "UserAuthentication" -Value 1
+        Set-LocalUser -Name "runneradmin" -Password (ConvertTo-SecureString -AsPlainText "P@ssw0rd!" -Force)
+
+    - name: Auth Localtonet
+      run: .\localtonet\localtonet.exe authtoken $Env:LOCALTOKEN
+      env:
+        LOCALTOKEN: ${{ secrets.LOCALTOKEN }}
+
+    - name: Create Tunnel
+      run: .\localtonet\localtonet.exe tcp --port 3389
